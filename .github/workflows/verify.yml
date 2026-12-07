@@ -24,9 +24,33 @@ jobs:
       - name: Build and verify the host port
         run: |
           cmake -S . -B build/host -DCMAKE_C_COMPILER=clang
-          cmake --build build/host --parallel
+          cmake --build build/host --parallel 4
           ctest --test-dir build/host --output-on-failure
           python3 tests/fixtures.py build/fixtures
           for extension in tap tzx z80; do
             build/host/gozx-host firmware/original.rom "build/fixtures/pilot.$extension"
           done
+      - name: Install the AArch64 and QEMU toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang lld llvm cmake mtools dosfstools qemu-system-arm ripgrep
+      - name: Check out the pinned canonical KoraOS revision
+        run: |
+          git clone --single-branch --branch main https://github.com/kora-os/kernel.git build/kernel
+          revision=$(cat kernel.rev)
+          [[ "$revision" =~ ^[0-9a-f]{40}$ ]]
+          git -C build/kernel merge-base --is-ancestor "$revision" origin/main
+          git -C build/kernel checkout --detach "$revision"
+      - name: Cross-build and smoke-test the installed emulator
+        run: tools/build-port.sh build/kernel build/port --smoke
+      - name: Keep build and smoke-test evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: gozx-pilot
+          path: |
+            build/port/elf/gozx.elf
+            build/port/image/koraos.img
+            build/port/qemu/*.png
+            build/port/qemu/serial.log
+          if-no-files-found: ignore
