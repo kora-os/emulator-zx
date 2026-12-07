@@ -1,0 +1,32 @@
+name: gozx
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: gozx-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    name: verify
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Verify the pinned Fuse source
+        working-directory: vendor/fuse
+        run: sha256sum --check SHA256SUMS
+      - name: Build and verify the host port
+        run: |
+          cmake -S . -B build/host -DCMAKE_C_COMPILER=clang
+          cmake --build build/host --parallel
+          ctest --test-dir build/host --output-on-failure
+          python3 tests/fixtures.py build/fixtures
+          for extension in tap tzx z80; do
+            build/host/gozx-host firmware/original.rom "build/fixtures/pilot.$extension"
+          done
