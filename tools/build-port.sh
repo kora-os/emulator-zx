@@ -16,18 +16,8 @@ if ! rg -q '^int screen_watch_focus\(' "$kernel/user/libscreen/screen.h"; then
 fi
 
 "$kernel/build.sh" --target qemu_virt --build-dir "$out/kernel"
-cmake -S "$repo" -B "$out/elf" -DCMAKE_TOOLCHAIN_FILE="$repo/cmake/koraos.cmake" \
-    -DKORAOS_SOURCE="$kernel" -DKORAOS_LIBC="$out/kernel/userfs/aarch64/libc/libkoraos_libc.a"
-cmake --build "$out/elf" --parallel 4
+"$repo/tools/build-program.sh" "$kernel" "$out/kernel/userfs/aarch64/libc/libkoraos_libc.a" "$out/elf"
 elf="$out/elf/gozx.elf"
-llvm-readelf -h -l -d "$elf" > "$out/elf/readelf.txt"
-rg -q 'Machine:\s+AArch64' "$out/elf/readelf.txt"
-rg -q 'FLAGS_1.*PIE' "$out/elf/readelf.txt"
-rg -q '\(RELA\)' "$out/elf/readelf.txt"
-if rg -q '\(NEEDED\)|^\s*INTERP\s' "$out/elf/readelf.txt"; then
-    echo 'gozx has an unexpected dynamic loader dependency' >&2
-    exit 1
-fi
 
 fixture_args=()
 if [[ ${3:-} == --smoke ]]; then

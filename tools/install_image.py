@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-LAUNCH = b"from gozx_launch import install as _install_gozx\n_install_gozx()\ndel _install_gozx\n"
+LAUNCH = (ROOT / "tools/startup.py").read_bytes()
 
 
 def install(base, executable, output, fixtures):
