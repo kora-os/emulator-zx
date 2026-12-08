@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main]
+    branches: [main, land-zx-bootstrap]
   workflow_dispatch:
 permissions:
   contents: read
