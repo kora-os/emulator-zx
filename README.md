@@ -16,7 +16,7 @@ done
 
 ## GitHub workflow
 
-The canonical repository is the private `kora-os/emulator-zx`. Push feature branches to the private `lazzelor/emulator-zx` fork and open PRs against canonical `main`. Enable private fork PR workflows with a read-only token and no secrets. Protect `main` with required PRs, up-to-date branches, and the `verify` job from the `gozx` workflow. Enable squash merges and GitHub auto-merge. The organization needs GitHub Team or higher for branch protection in a private repository.
+The canonical repository is `kora-os/emulator-zx`. Push feature branches to your fork and open PRs against canonical `main`. Fork PR workflows use a read-only token and no secrets. The `verify` job from the `gozx` workflow is required on `main`. Use squash auto-merge for emulator PRs.
 
 ```sh
 git push -u origin HEAD
