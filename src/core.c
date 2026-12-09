@@ -2,6 +2,7 @@
 #include "core.h"
 
 #include <ctype.h>
+#include <libspectrum.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -77,36 +78,36 @@ static bool suffix_matches(const char *suffix, const char *expected) {
 
 bool zx_media_valid(const char *path, const unsigned char *data, size_t size) {
     const char *suffix = strrchr(path, '.');
-    if (suffix == NULL) {
+    if (suffix == NULL || size == 0) {
         return false;
     }
+    libspectrum_id_t type;
     if (suffix_matches(suffix, ".tap")) {
-        size_t offset = 0;
-        while (offset + 2 <= size) {
-            size_t block = data[offset] | ((size_t)data[offset + 1] << 8);
-            offset += 2;
-            if (block < 2 || block > size - offset) {
-                return false;
-            }
-            offset += block;
-        }
-        return size != 0 && offset == size;
+        type = LIBSPECTRUM_ID_TAPE_TAP;
+    } else if (suffix_matches(suffix, ".tzx")) {
+        type = LIBSPECTRUM_ID_TAPE_TZX;
+    } else if (suffix_matches(suffix, ".z80")) {
+        type = LIBSPECTRUM_ID_SNAPSHOT_Z80;
+    } else {
+        return false;
     }
-    if (suffix_matches(suffix, ".tzx")) {
-        return size > 10 && !memcmp(data, "ZXTape!\032", 8);
+    if (libspectrum_init() != LIBSPECTRUM_ERROR_NONE) {
+        return false;
     }
-    if (suffix_matches(suffix, ".z80") && size > 30) {
-        if (data[6] || data[7]) {
-            return true; /* Version 1 has a PC in the base header and is 48K. */
-        }
-        if (size <= 35) {
-            return false;
-        }
-        unsigned extended = data[30] | ((unsigned)data[31] << 8);
-        return (extended == 23 || extended == 54 || extended == 55) &&
-               size > 32 + extended && data[34] == 0 && !(data[37] & 0x80);
+    bool valid;
+    if (type == LIBSPECTRUM_ID_SNAPSHOT_Z80) {
+        libspectrum_snap *snap = libspectrum_snap_alloc();
+        valid = libspectrum_snap_read(snap, data, size, type, path) == LIBSPECTRUM_ERROR_NONE &&
+                libspectrum_snap_machine(snap) == LIBSPECTRUM_MACHINE_48;
+        libspectrum_snap_free(snap);
+    } else {
+        libspectrum_tape *tape = libspectrum_tape_alloc();
+        valid = libspectrum_tape_read(tape, data, size, type, path) == LIBSPECTRUM_ERROR_NONE &&
+                libspectrum_tape_present(tape);
+        libspectrum_tape_free(tape);
     }
-    return false;
+    libspectrum_end();
+    return valid;
 }
 
 unsigned char *zx_read_file(const char *path, size_t limit, size_t *size) {
