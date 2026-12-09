@@ -1,2 +1,27 @@
-# emulator-zx
-ZX Spectrum 48K emulator for KoraOS using Fuse libretro
+# KoraOS ZX Spectrum emulator
+
+`gozx` is the 48K PAL Spectrum port for KoraOS. It uses the Fuse libretro core. The source pin, included firmware and licenses are listed in [Provenance](PROVENANCE.md).
+
+## Host verification
+
+```sh
+cmake -S . -B build/host -DCMAKE_C_COMPILER=clang
+cmake --build build/host --parallel
+ctest --test-dir build/host --output-on-failure
+python3 tests/fixtures.py build/fixtures
+for extension in tap tzx z80; do
+    build/host/gozx-host firmware/original.rom "build/fixtures/pilot.$extension"
+done
+```
+
+## GitHub workflow
+
+The canonical repository is `kora-os/emulator-zx`. Push feature branches to your fork and open PRs against canonical `main`. Fork PR workflows use a read-only token and no secrets. The `verify` job from the `gozx` workflow is required on `main`. Use squash auto-merge for emulator PRs.
+
+```sh
+git push -u origin HEAD
+gh pr create --repo kora-os/emulator-zx --base main --head "lazzelor:$(git branch --show-current)" --fill
+gh pr merge --repo kora-os/emulator-zx --squash --auto PR_URL
+```
+
+Kernel or core-library changes go through separate reviewed PRs and are merged manually. Update the emulator's KoraOS pin once the dependency is in `kora-os/kernel:main`.
