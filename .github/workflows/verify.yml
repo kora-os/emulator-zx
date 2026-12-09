@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main]
+    branches: [main, ci/bootstrap]
   workflow_dispatch:
 permissions:
   contents: read
@@ -21,6 +21,8 @@ jobs:
       - name: Verify the pinned Fuse source
         working-directory: vendor/fuse
         run: sha256sum --check SHA256SUMS
+      - name: Exercise the required check failure
+        run: exit 1
       - name: Build and verify the host port
         run: |
           cmake -S . -B build/host -DCMAKE_C_COMPILER=clang
