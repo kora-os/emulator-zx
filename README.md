@@ -27,24 +27,15 @@ To use a separate KoraOS volume, copy the same `zx` directory there and assign `
 
 ## Build the emulator and SD image
 
-Install Clang, LLD, LLVM tools, CMake, mtools, Python 3 and ripgrep. Add QEMU AArch64 for the optional smoke test. Use the KoraOS kernel revision recorded in [`kernel.rev`](kernel.rev), or a later one: the emulator builds with the kernel's SDK (`cmake/koraos-sdk.cmake`, [kernel PR #173](https://github.com/kora-os/kernel/pull/173)). CI builds against the exact pin and checks that it is reachable from canonical `main`.
+Install Clang, LLD, LLVM tools, CMake, mtools, Python 3 and ripgrep. Add QEMU AArch64 for the optional smoke test. The emulator builds with the kernel's SDK (`cmake/koraos-sdk.cmake`) on a KoraOS volume made by [kora](https://github.com/kora-os/kora), which holds this repository as its `emulators/zx` submodule. In a kora checkout, after `./build.sh --userfs-only` there:
 
 ```sh
-tools/build-port.sh ../koraos build/port --smoke
+tools/build-port.sh ../.. build/port --smoke    # from kora's emulators/zx
 ```
 
-The build checks the AArch64 PIE and makes `build/port/image/koraos.img` from the stock userfs. The smoke test checks both firmware screens, the three content formats, held-key release on a screen switch, and return to KoraCLI. Omit `--smoke` to build an image without test programs. The stock userfs stays intact.
+The build checks the AArch64 PIE and makes `build/port/image/koraos.img` from kora's userfs. The smoke test checks both firmware screens, the three content formats, held-key release on a screen switch, and return to KoraCLI. Omit `--smoke` to build an image without test programs. Kora's userfs stays intact.
 
-To assemble a single-partition SD image for Pi 3 and Pi 4, pass the emulator userfs directory to KoraOS's existing SD image tools. `--size 128` leaves room for user files, or choose a larger size in MiB.
-
-```sh
-port_dir="$PWD/build/port"
-(
-    cd ../koraos
-    ./build.sh --target hw_raspi3b --target hw_raspi4b --release         --build-dir "$port_dir/kernel" --userfs-dir "$port_dir/image"
-    ./create-sd-image.sh --target all --release --build-dir "$port_dir/kernel"         --userfs-dir "$port_dir/image" --size 128 --output "$port_dir/koraos-gozx-sd.img"
-)
-```
+Kora builds the emulator into every KoraOS image, and its SD image for Pi 3 and Pi 4 too: `./build.sh --sd-image` there (see kora's README); `./build.sh --target qemu_virt --smoke` there runs this smoke test as part of the system. CI runs the host checks below and kora's system workflow with this change in its submodule.
 
 The Spectrum audio goes to the Pi's available jack or HDMI output. QEMU virt runs silently. On hardware, `BEEP 1,0` in the Spectrum BASIC prompt is a simple playback check.
 
@@ -70,4 +61,4 @@ gh pr create --repo kora-os/emulator-zx --base main --head "lazzelor:$(git branc
 gh pr merge --repo kora-os/emulator-zx --squash --auto PR_URL
 ```
 
-Kernel or core-library changes go through separate reviewed PRs and are merged manually. Update the emulator's KoraOS pin once the dependency is in `kora-os/kernel:main`.
+A change that needs one in the kernel, userland or kora uses the same branch name in each of your forks: kora's system workflow picks them up together. Merge the kernel's first; kora's pins follow by themselves.
