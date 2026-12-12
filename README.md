@@ -27,7 +27,7 @@ To use a separate KoraOS volume, copy the same `zx` directory there and assign `
 
 ## Build the emulator and SD image
 
-Install Clang, LLD, LLVM tools, CMake, mtools, Python 3 and ripgrep. Add QEMU AArch64 for the optional smoke test. Use the KoraOS revision recorded in [`kernel.rev`](kernel.rev), or a later revision with the screen focus API. CI builds against the exact pin and checks that it is reachable from canonical `main`. [Kernel PR #156](https://github.com/kora-os/kernel/pull/156)
+Install Clang, LLD, LLVM tools, CMake, mtools, Python 3 and ripgrep. Add QEMU AArch64 for the optional smoke test. Use the KoraOS kernel revision recorded in [`kernel.rev`](kernel.rev), or a later one: the emulator builds with the kernel's SDK (`cmake/koraos-sdk.cmake`, [kernel PR #173](https://github.com/kora-os/kernel/pull/173)). CI builds against the exact pin and checks that it is reachable from canonical `main`.
 
 ```sh
 tools/build-port.sh ../koraos build/port --smoke
