@@ -1,8 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 project(gozx C ASM)
 
-set(KORAOS_SOURCE "" CACHE PATH "KoraOS checkout for an AArch64 EL0 build")
-set(KORAOS_LIBC "" CACHE FILEPATH "KoraOS cross-built libkoraos_libc.a")
+set(KORAOS_KERNEL "" CACHE PATH "KoraOS kernel checkout (its SDK) for an AArch64 EL0 build")
 set(vendor "${CMAKE_CURRENT_SOURCE_DIR}/vendor/fuse")
 set(core "${CMAKE_CURRENT_BINARY_DIR}/fuse")
 file(GLOB_RECURSE upstream CONFIGURE_DEPENDS RELATIVE "${vendor}" "${vendor}/*")
@@ -19,7 +18,7 @@ foreach(unit IN LISTS units)
     if(unit MATCHES "^(src/version|src/compat/file|zlib/gz(close|lib|read|write))\\.c$")
         continue()
     endif()
-    if(KORAOS_SOURCE AND unit STREQUAL "deps/libretro-common/vfs/vfs_implementation.c")
+    if(KORAOS_KERNEL AND unit STREQUAL "deps/libretro-common/vfs/vfs_implementation.c")
         continue()
     endif()
     list(APPEND core_sources "${core}/${unit}")
@@ -34,25 +33,19 @@ target_compile_options(fuse PRIVATE -O2 -ffunction-sections -fdata-sections -Wno
 # zlib's legacy macOS compatibility macro for fdopen must follow stdio.
 set_source_files_properties("${core}/zlib/zutil.c" PROPERTIES COMPILE_OPTIONS "-include;stdio.h")
 
-if(KORAOS_SOURCE)
-    if(NOT EXISTS "${KORAOS_LIBC}")
-        message(FATAL_ERROR "Set KORAOS_LIBC to the cross-built libc archive")
-    endif()
-    set(user "${KORAOS_SOURCE}/user")
+if(KORAOS_KERNEL)
+    # The KoraOS SDK: the libc, libk and libscreen as library targets.
+    include("${KORAOS_KERNEL}/cmake/koraos-sdk.cmake")
     target_sources(fuse PRIVATE port/kora_compat.c port/kora_vfs.c)
-    target_include_directories(fuse PRIVATE port/posix "${user}")
-    target_include_directories(fuse SYSTEM PRIVATE "${user}/libc/includes")
+    target_include_directories(fuse PRIVATE port/posix "${KORAOS_USER_DIR}")
+    target_include_directories(fuse SYSTEM PRIVATE "${KORAOS_LIBC_INCLUDE_DIR}")
     target_compile_definitions(fuse PRIVATE BZ_NO_STDIO)
     target_compile_options(fuse PRIVATE -include "${CMAKE_CURRENT_SOURCE_DIR}/port/posix/compat.h" -mcpu=cortex-a72 -ffreestanding -fno-builtin
         -fno-stack-protector -fPIE)
-    add_executable(gozx src/core.c src/kora_main.c
-        "${user}/libscreen/screen.c" "${user}/libk/syscall.S" "${user}/libk/mutex.c"
-        "${user}/libk/job.c" "${user}/libk/heap.c")
-    target_include_directories(gozx PRIVATE "${user}")
-    target_include_directories(gozx SYSTEM PRIVATE "${user}/libc/includes")
+    add_executable(gozx src/core.c src/kora_main.c)
     target_compile_options(gozx PRIVATE -O2 -mcpu=cortex-a72 -ffreestanding -fno-builtin
         -fno-stack-protector -fPIE -Wall -Wextra -Werror -Wframe-larger-than=2048)
-    target_link_libraries(gozx PRIVATE fuse "${KORAOS_LIBC}")
+    target_link_libraries(gozx PRIVATE fuse koraos_screen)
     target_link_options(gozx PRIVATE -nostdlib -fuse-ld=lld -Wl,-pie -Wl,-e,_start -Wl,--pack-dyn-relocs=none
         -Wl,-z,norelro -Wl,-z,noexecstack -Wl,-z,max-page-size=4096 -Wl,-z,stack-size=131072
         -Wl,--gc-sections)
